@@ -2,20 +2,35 @@ name: CI
 on:
   push:
   pull_request:
-    branches: [main, lab-4]
+    branches: [main, lab-4, lab-5]
     types: [opened, synchronize, reopened]
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install -r backend/requirements-dev.txt
-      - run: python -m compileall -q backend/app
-      - run: PYTHONPATH=. pytest -q
-        working-directory: backend
+      - name: Prepare disposable Compose configuration
+        run: |
+          printf '%s\n' 'ADMIN_PASSWORD=ci-demo-only-admin' 'POSTGRES_PASSWORD=ci-demo-only-db' 'PORT=8080' 'BIND_HOST=127.0.0.1' 'MAX_ROOMS=2' > .env
+          docker compose config --quiet
+      - name: Run tests in container
+        run: docker compose run --build --rm -T tests
+      - name: Compile Python
+        run: docker compose run --rm -T tests python -m compileall -q app
+      - name: Start application and verify readiness
+        run: |
+          docker compose up --build -d --wait app
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -q 'id="root"'
+      - name: Verify all nine FR against live HTTP and PostgreSQL
+        run: docker compose run --rm -T -e RELEASE_BASE_URL=http://app tests python -m pytest -v tests/test_release.py
+      - name: Show diagnostics on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop disposable CI services
+        if: always()
+        run: docker compose down -v
   frontend:
     runs-on: ubuntu-latest
     steps:
