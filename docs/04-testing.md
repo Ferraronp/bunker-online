@@ -53,3 +53,22 @@ Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 ## 5. Ревью и завершение
 
 Другой участник команды (либо другой студент при индивидуальной работе) просматривает тесты и CI, оставляет содержательный комментарий. После исправлений и успешного CI PR сливается в `main`, тег `lab-4` ставится на итоговый коммит. До реального ревью, merge и тега работа остаётся на проверке.
+
+
+## ЛР5 — проверка текущего свойства CR-1
+
+**Исходное требование:** [FR-5 / US-5](01-requirements.md#us-5--голосование-fr-5) и [контракт POST /vote](interface-contract.md); [CR-1 #9](https://github.com/Ferraronp/bunker-online/issues/9). Проверяем действующую версию, а не будущий DELETE.  
+**Коммит проверяемой версии:** [`cf3157e65f547a1e15524fdf9654ed34bc69685e`](https://github.com/Ferraronp/bunker-online/commit/cf3157e65f547a1e15524fdf9654ed34bc69685e).  
+**Код:** [схема CR-1](03-architecture.md#cr-1-путь-голоса); `cast_vote` присваивает `state.votes[actor.id]=target`, `public_state` удаляет `votes` из ответа и вычисляет персональные поля. `vote` в API сохраняет результат.
+
+| Исходное состояние и действие | Ожидание | Наблюдение по тесту |
+|---|---|---|
+| Ведущий, Алиса и другой игрок; старт и open_vote; Алиса голосует skip | 200, ok=true, my_vote=skip, vote_count=1; у другого my_vote=null, votes отсутствует | Все утверждения выполнены |
+| Алиса заменяет skip на ID ведущего | 200, ok=true, новый my_vote, vote_count всё ещё 1 | Все утверждения выполнены |
+| Два игрока, фаза round, отправка skip до open_vote | 400, «Голосовать сейчас нельзя», count=0, my_vote=null, round | Все утверждения выполнены |
+
+**Повторение:** `cd backend`, `python -m pip install -r requirements-dev.txt`, `PYTHONPATH=. python -m pytest -q -k contract_vote` (PowerShell: `$env:PYTHONPATH='.'; python -m pytest -q -k contract_vote`). Тесты `test_contract_vote_skip_updates_only_voters_private_state` и `test_contract_vote_before_voting_is_http_400_without_recording`.
+
+**Факт 30.11.2026:** локально на Python 3.13.5 воспроизведены исходники приложения и тестовый файл из lab-4 (Git blob тестов `f86f8b9d554c19949406b3628a414bf2e48899d9`; исходные main.py/game.py/db.py совпадают с репозиторием). Команда `PYTHONPATH=. python -m pytest -q` → **28 passed in 2.73s**. Дополнительно [реальный CI базового коммита](https://github.com/Ferraronp/bunker-online/actions/runs/42851937069) от 10.11.2026: **28 passed, 1 warning in 3.86s**, frontend success. Это проверка через HTTP API/FastAPI TestClient с SQLite, не браузерный или PostgreSQL-прогон.
+
+**Вывод:** выбранное свойство текущей реализации подтверждено. Дефект данного свойства не обнаружен; отдельный bug issue не требуется. Будущий CR остаётся открытым.
