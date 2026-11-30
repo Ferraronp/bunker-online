@@ -78,7 +78,7 @@ Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 **Спецификация:** [FR-1…FR-9 и US-1…US-9](01-requirements.md). Все FR обязательны. CR-1 — предложение следующей версии, не включён в обязательный выпуск.  
 **Проверки:** [backend/tests/test_release.py](../backend/tests/test_release.py), по одному именованному тесту на FR; полный набор включает 28 ранее существовавших тестов и 9 новых. Начальные данные создаются каждым тестом, комнаты и пользовательские паки в live-режиме удаляются после проверки. Запуск тестов: `docker compose run --build --rm -T tests`. Для конкретного FR: `docker compose run --rm -T tests python -m pytest -v tests/test_release.py -k fr5` (заменить номер).
 
-| FR / US, роль | Исходные данные и действие | Ожидаемый результат по спецификации | Фактический локальный результат / тест |
+| FR / US, роль | Исходные данные и действие | Ожидаемый результат по спецификации | Фактический результат (локально и в контейнерах CI) / тест |
 |---|---|---|---|
 | FR-1 / US-1, ведущий | Пак basic; POST /rooms с названием и ником; повтор с missing | Код из 6 hex-символов, токен, lobby, ведущий; missing → 404 без комнаты | Код, токен, lobby и 404 подтверждены; `test_release_fr1_create_room` |
 | FR-2 / US-2, игрок | Вход Алисы по коду; повтор ника; после старта новый вход | Игрок и токен; дубликат 400, количество не растёт; поздний — зритель | Все утверждения выполнены; `test_release_fr2_join_and_duplicate` |
@@ -94,7 +94,14 @@ Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 30.11.2026, Linux/Python 3.13.5, исходники игры из исходной копии и тесты ЛР4 с совпадающим Git blob, новые тесты ЛР6: `PYTHONPATH=. python -m pytest -q` → **37 passed in 3.82s**. Это проверка API с временной SQLite, не утверждение о запуске Docker на компьютере автора.
 
-GitHub Actions в ЛР6 выполняет тот же контейнерный запуск тестов, сохраняет сборку frontend и compileall, а затем поднимает app и прогоняет эти девять сценариев через реальный HTTP/nginx/API/PostgreSQL. Итоги подтверждаются ссылками на прогоны в PR. Контейнерный статус на момент подготовки этого документа: ожидается CI. Ручной браузерный прогон на итоговом теге — после merge, не подменяется API-тестами.
+**Фактическая проверка контейнеров 30.11.2026, коммит `1233955f09571e64db7f430d7d15ac04159cc8ae`:**
+
+| Прогон GitHub Actions | Автотесты в SQLite | Штатный запуск и проверки через PostgreSQL | Дополнительные проверки |
+|---|---|---|---|
+| [Push #46454167028](https://github.com/Ferraronp/bunker-online/actions/runs/46454167028) | 37 passed, 1 warning in 3.03s | db, api, app Healthy; /api/health: `{"ok":true}`; 9 passed in 0.72s | compileall, Compose config, frontend build — success |
+| [PR #46454223565](https://github.com/Ferraronp/bunker-online/actions/runs/46454223565) | 37 passed, 1 warning in 4.88s | db, api, app Healthy; /api/health: `{"ok":true}`; 9 passed in 1.01s | compileall, Compose config, frontend build — success |
+
+Все девять строк FR в матрице подтверждены также live HTTP-тестами на PostgreSQL: каждый `test_release_frN_…` завершился PASSED. Оба прогона используют чистый checkout GitHub Actions и одноразовые контейнеры, а тестовый SQLite не связан с игровой БД. Ручной браузерный прогон чистого клона на итоговом коммите main остаётся после merge; автоматические API-проверки не подменяют его.
 
 ### Ручная демонстрация
 
